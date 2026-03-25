@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>水量計 Excel 自動化工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <style>
+        body { font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif; }
+        .drop-zone { border: 2px dashed #cbd5e1; transition: all 0.3s ease; }
+        .drop-zone.dragover { border-color: #3b82f6; background-color: #eff6ff; }
+        .input-box { width: 100%; text-transform: uppercase; outline: none; background: transparent; padding: 0.25rem 0.5rem; border-radius: 4px; border: 1px solid transparent; transition: 0.2s;}
+        .input-box:focus { border-color: #3b82f6; background-color: white;}
+        .tab-btn.active { border-bottom: 2px solid #3b82f6; color: #1d4ed8; font-weight: bold; background-color: #eff6ff;}
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-4xl overflow-hidden">
+        
+        <!-- Header & Tabs -->
+        <div class="bg-gray-50 border-b border-gray-200">
+            <div class="p-6 pb-0">
+                <h1 class="text-2xl font-extrabold text-gray-800 mb-2">水量計 Excel 自動化工具</h1>
+                <p class="text-gray-500 text-sm mb-6">解決大表故障原因判定，以及大表自動匯入小表格式的繁瑣人工作業。</p>
+                
+                <div class="flex">
+                    <button onclick="switchTab('tab1')" id="btn-tab1" class="tab-btn active flex-1 py-3 text-gray-600 hover:bg-gray-100 transition-colors">
+                        第 1 步：大表故障原因自動填寫
+                    </button>
+                    <button onclick="switchTab('tab2')" id="btn-tab2" class="tab-btn flex-1 py-3 text-gray-600 hover:bg-gray-100 transition-colors">
+                        第 2 步：大表資料匯入小表
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-8">
+            
+            <!-- ===================== TAB 1: 大表處理 ===================== -->
+            <div id="tab1" class="tab-content active">
+                <div class="bg-blue-50 border border-blue-100 rounded-lg p-5 mb-6">
+                    <h3 class="text-lg font-bold text-blue-800 mb-4 border-b border-blue-200 pb-2">⚙️ 掃描參數設定</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div class="space-y-4 bg-white p-4 rounded-lg shadow-sm border border-gray-100">
+                            <p class="font-bold text-gray-700 text-sm border-b pb-2 mb-3">🔍 要掃描的資料區塊</p>
+                            <div>
+                                <span class="text-xs font-bold text-blue-600 mb-1 block">📍 從哪裡開始掃描 (左上角)</span>
+                                <div class="flex space-x-3">
+                                    <div class="flex-1 flex items-center bg-gray-50 rounded px-2 py-1 border border-gray-200">
+                                        <label class="text-sm text-gray-600 w-16">欄(行)</label>
+                                        <input type="text" id="scanStartCol" value="L" class="input-box font-bold text-gray-800">
+                                    </div>
+                                    <div class="flex-1 flex items-center bg-gray-50 rounded px-2 py-1 border border-gray-200">
+                                        <label class="text-sm text-gray-600 w-16">列(橫)</label>
+                                        <input type="number" id="dataStartRow" value="5" class="input-box font-bold text-gray-800">
+                                    </div>
+                                </div>
+                            </div>
+                            <div>
+                                <span class="text-xs font-bold text-red-500 mb-1 block">🏁 到哪裡結束掃描 (右下角)</span>
+                                <div class="flex space-x-3">
+                                    <div class="flex-1 flex items-center bg-gray-50 rounded px-2 py-1 border border-gray-200">
+                                        <label class="text-sm text-gray-600 w-16">欄(行)</label>
+                                        <input type="text" id="scanEndCol" value="AB" class="input-box font-bold text-gray-800">
+                                    </div>
+                                    <div class="flex-1 flex items-center bg-gray-50 rounded px-2 py-1 border border-gray-200">
+                                        <label class="text-sm text-gray-600 w-16">列(橫)</label>
+                                        <input type="number" id="dataEndRow" value="53" class="input-box font-bold text-gray-800">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="space-y-4 bg-white p-4 rounded-lg shadow-sm border border-gray-100">
+                            <p class="font-bold text-gray-700 text-sm border-b pb-2 mb-3">📝 表頭與寫入位置</p>
+                            <div class="mb-4">
+                                <span class="text-xs font-bold text-gray-500 mb-1 block">🏷️ 表頭 (故障原因標題) 在哪一列</span>
+                                <div class="flex items-center bg-gray-50 rounded px-3 py-1.5 border border-gray-200">
+                                    <label class="text-sm text-gray-600 w-24">表頭列數</label>
+                                    <input type="number" id="headerRow" value="3" class="input-box font-bold text-gray-800">
+                                </div>
+                            </div>
+                            <div>
+                                <span class="text-xs font-bold text-gray-500 mb-1 block">✏️ 找到打勾後，要寫回哪一欄</span>
+                                <div class="flex items-center bg-gray-50 rounded px-3 py-1.5 border border-gray-200">
+                                    <label class="text-sm text-gray-600 w-24">寫入欄位</label>
+                                    <input type="text" id="targetCol" value="F" class="input-box font-bold text-gray-800">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="dropZone1" class="drop-zone rounded-lg p-6 text-center cursor-pointer mb-4 bg-white shadow-sm border-2">
+                    <p class="text-gray-700 font-bold text-lg mb-1">上傳「未處理的大表」</p>
+                    <p class="text-sm text-gray-400">點擊選擇檔案或拖曳至此處 (.xlsx)</p>
+                    <input type="file" id="fileInput1" accept=".xlsx" class="hidden">
+                    <p id="fileName1" class="mt-3 text-sm font-semibold text-blue-600 hidden bg-blue-50 py-1 px-3 rounded inline-block"></p>
+                </div>
+
+                <div class="text-center mt-6">
+                    <button id="processBtn1" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-10 rounded-full shadow-lg transition-transform transform hover:scale-105 active:scale-95 w-full md:w-auto min-w-[280px]">
+                        🚀 執行第一步並下載大表
+                    </button>
+                    <p id="loadingMsg1" class="hidden text-blue-600 font-bold mt-2">⚙️ 處理中...</p>
+                    <p id="successMsg1" class="hidden text-green-600 font-bold mt-2">✅ 完成！已下載 `_(自動填寫).xlsx`，請繼續進行第二步。</p>
+                </div>
+            </div>
+
+            <!-- ===================== TAB 2: 大表匯入小表 ===================== -->
+            <div id="tab2" class="tab-content">
+                
+                <div class="bg-emerald-50 border border-emerald-100 rounded-lg p-5 mb-6">
+                    <h3 class="text-lg font-bold text-emerald-800 mb-3 border-b border-emerald-200 pb-2">📋 轉換設定</h3>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-4">
+                        <div class="bg-white p-3 rounded shadow-sm border border-emerald-100">
+                            <label class="block text-sm font-bold text-gray-700 mb-2">1. 單位前綴選項：</label>
+                            <select id="prefixSelect" class="w-full bg-gray-50 border border-gray-200 rounded p-2 outline-none focus:border-emerald-500 font-bold text-emerald-700">
+                                <option value="台水">台水</option>
+                                <option value="北水">北水</option>
+                            </select>
+                            <p class="text-xs text-gray-500 mt-2">將組成：前綴 + 年份 + "-" + 代號 + "-" + 序號</p>
+                        </div>
+                        <div class="bg-white p-3 rounded shadow-sm border border-emerald-100">
+                            <label class="block text-sm font-bold text-gray-700 mb-2">2. 大表讀取範圍 (預設 5~53 列)：</label>
+                            <div class="flex space-x-2">
+                                <input type="number" id="t2StartRow" value="5" class="w-full bg-gray-50 border border-gray-200 rounded p-2 outline-none text-center font-bold">
+                                <span class="self-center">至</span>
+                                <input type="number" id="t2EndRow" value="53" class="w-full bg-gray-50 border border-gray-200 rounded p-2 outline-none text-center font-bold">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="text-xs text-gray-600 bg-white p-3 rounded border border-emerald-100">
+                        <b>🤖 自動填入對應規則：</b><br>
+                        • [A欄] 序號 = 前綴 + 出廠年份(C欄) + 表頭代號(D欄) + 序號(E欄) <span class="text-gray-400">例如: 台水109-A-000070</span><br>
+                        • [B欄] 水表口徑 = 自動帶入大表 (H欄)<br>
+                        • [E欄] 水表型式 = 自動帶入大表 (I欄)<br>
+                        • [I欄] 故障原因 = 自動帶入大表 (F欄，即第一步處理完的結果)<br>
+                        • [M欄, N欄] 出廠年份與年份 = 自動帶入大表 (C欄)
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <!-- Source Big Table -->
+                    <div id="dropZone2A" class="drop-zone rounded-lg p-6 text-center cursor-pointer bg-white shadow-sm border-2" onclick="document.getElementById('fileInput2A').click()">
+                        <p class="text-emerald-700 font-bold mb-1">1. 上傳「已處理完成的大表」</p>
+                        <p class="text-xs text-gray-400">來源資料檔 (.xlsx)</p>
+                        <input type="file" id="fileInput2A" accept=".xlsx" class="hidden">
+                        <p id="fileName2A" class="mt-2 text-xs font-semibold text-emerald-600 hidden bg-emerald-50 py-1 px-2 rounded inline-block truncate max-w-full"></p>
+                    </div>
+
+                    <!-- Target Small Table Template -->
+                    <div id="dropZone2B" class="drop-zone rounded-lg p-6 text-center cursor-pointer bg-white shadow-sm border-2" onclick="document.getElementById('fileInput2B').click()">
+                        <p class="text-orange-600 font-bold mb-1">2. 上傳「小表格式範本」</p>
+                        <p class="text-xs text-gray-400">匯入目標檔 (.xlsx)</p>
+                        <input type="file" id="fileInput2B" accept=".xlsx" class="hidden">
+                        <p id="fileName2B" class="mt-2 text-xs font-semibold text-orange-600 hidden bg-orange-50 py-1 px-2 rounded inline-block truncate max-w-full"></p>
+                    </div>
+                </div>
+
+                <div class="text-center mt-6">
+                    <button id="processBtn2" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-10 rounded-full shadow-lg transition-transform transform hover:scale-105 active:scale-95 w-full md:w-auto min-w-[280px]">
+                        🎯 執行匯入並下載小表
+                    </button>
+                    <p id="loadingMsg2" class="hidden text-emerald-600 font-bold mt-2">⚙️ 資料匯入中，請稍候...</p>
+                    <p id="successMsg2" class="hidden text-green-600 font-bold mt-2">✅ 完成！小表已成功產生並下載。</p>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // --- Utilities ---
+        function colLetterToNumber(letter) {
+            let column = 0;
+            let length = letter.length;
+            for (let i = 0; i < length; i++) {
+                column += (letter.charCodeAt(i) - 64) * Math.pow(26, length - i - 1);
+            }
+            return column;
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            document.getElementById('btn-' + tabId).classList.add('active');
+        }
+
+        // --- Drag & Drop Generic Setup ---
+        function setupDropZone(zoneId, inputId, nameId, callback) {
+            const zone = document.getElementById(zoneId);
+            const input = document.getElementById(inputId);
+            
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                zone.addEventListener(eventName, e => { e.preventDefault(); e.stopPropagation(); }, false);
+            });
+            ['dragenter', 'dragover'].forEach(eventName => {
+                zone.addEventListener(eventName, () => zone.classList.add('dragover'), false);
+            });
+            ['dragleave', 'drop'].forEach(eventName => {
+                zone.addEventListener(eventName, () => zone.classList.remove('dragover'), false);
+            });
+            
+            zone.addEventListener('drop', e => {
+                if (e.dataTransfer.files.length > 0) callback(e.dataTransfer.files[0], nameId);
+            });
+            input.addEventListener('change', e => {
+                if (e.target.files.length > 0) callback(e.target.files[0], nameId);
+            });
+        }
+
+        // --- TAB 1: Logic ---
+        let file1 = null;
+        setupDropZone('dropZone1', 'fileInput1', 'fileName1', (f, nameId) => {
+            if (!f.name.endsWith('.xlsx')) return alert('請上傳 .xlsx 檔案');
+            file1 = f;
+            const nameEl = document.getElementById(nameId);
+            nameEl.textContent = `已選擇：${f.name}`;
+            nameEl.classList.remove('hidden');
+        });
+        document.getElementById('dropZone1').addEventListener('click', () => document.getElementById('fileInput1').click());
+
+        document.getElementById('processBtn1').addEventListener('click', async () => {
+            if (!file1) return alert('請先上傳大表檔案！');
+            
+            const btn = document.getElementById('processBtn1');
+            const loading = document.getElementById('loadingMsg1');
+            const success = document.getElementById('successMsg1');
+            
+            btn.classList.add('hidden'); loading.classList.remove('hidden'); success.classList.add('hidden');
+
+            try {
+                const sCol = colLetterToNumber(document.getElementById('scanStartCol').value.toUpperCase());
+                const eCol = colLetterToNumber(document.getElementById('scanEndCol').value.toUpperCase());
+                const sRow = parseInt(document.getElementById('dataStartRow').value);
+                const eRow = parseInt(document.getElementById('dataEndRow').value);
+                const hRow = parseInt(document.getElementById('headerRow').value);
+                const tCol = colLetterToNumber(document.getElementById('targetCol').value.toUpperCase());
+
+                const wb = new ExcelJS.Workbook();
+                await wb.xlsx.load(await file1.arrayBuffer());
+                const ws = wb.worksheets[0];
+
+                const headers = [];
+                for (let c = sCol; c <= eCol; c++) {
+                    let val = ws.getCell(hRow, c).value;
+                    if (val && val.richText) val = val.richText.map(rt => rt.text).join('');
+                    headers[c] = val ? val.toString().trim() : '';
+                }
+
+                for (let r = sRow; r <= eRow; r++) {
+                    let found = false, selHeader = '';
+                    for (let c = sCol; c <= eCol; c++) {
+                        let val = ws.getCell(r, c).value;
+                        if (val !== null && val !== undefined && val.toString().trim() !== '') {
+                            found = true; selHeader = headers[c]; break;
+                        }
+                    }
+                    if (found && selHeader) ws.getCell(r, tCol).value = selHeader;
+                }
+
+                saveAs(new Blob([await wb.xlsx.writeBuffer()]), file1.name.replace('.xlsx', '_自動填寫.xlsx'));
+                loading.classList.add('hidden'); success.classList.remove('hidden'); btn.classList.remove('hidden');
+                btn.innerHTML = "🔄 處理下一個";
+
+            } catch (err) {
+                alert("錯誤：" + err.message);
+                loading.classList.add('hidden'); btn.classList.remove('hidden');
+            }
+        });
+
+        // --- TAB 2: Logic ---
+        let file2A = null, file2B = null;
+        setupDropZone('dropZone2A', 'fileInput2A', 'fileName2A', (f, nameId) => {
+            if (!f.name.endsWith('.xlsx')) return alert('請上傳 .xlsx');
+            file2A = f;
+            const el = document.getElementById(nameId);
+            el.textContent = `大表：${f.name}`; el.classList.remove('hidden');
+        });
+        setupDropZone('dropZone2B', 'fileInput2B', 'fileName2B', (f, nameId) => {
+            if (!f.name.endsWith('.xlsx')) return alert('請上傳 .xlsx');
+            file2B = f;
+            const el = document.getElementById(nameId);
+            el.textContent = `小表範本：${f.name}`; el.classList.remove('hidden');
+        });
+
+        document.getElementById('processBtn2').addEventListener('click', async () => {
+            if (!file2A || !file2B) return alert('請確認「來源大表」與「小表範本」皆已上傳！');
+            
+            const btn = document.getElementById('processBtn2');
+            const loading = document.getElementById('loadingMsg2');
+            const success = document.getElementById('successMsg2');
+            
+            btn.classList.add('hidden'); loading.classList.remove('hidden'); success.classList.add('hidden');
+
+            try {
+                const prefix = document.getElementById('prefixSelect').value;
+                const sRow = parseInt(document.getElementById('t2StartRow').value);
+                const eRow = parseInt(document.getElementById('t2EndRow').value);
+
+                // Load Big
+                const bigWb = new ExcelJS.Workbook();
+                await bigWb.xlsx.load(await file2A.arrayBuffer());
+                const bigWs = bigWb.worksheets[0];
+
+                // Load Small Template
+                const smallWb = new ExcelJS.Workbook();
+                await smallWb.xlsx.load(await file2B.arrayBuffer());
+                const smallWs = smallWb.worksheets[0];
+
+                // Find first empty row in small template (start from row 3)
+                let targetRow = 3;
+                while (smallWs.getCell(targetRow, 1).value !== null && smallWs.getCell(targetRow, 1).value !== '') {
+                    targetRow++;
+                }
+
+                // Process mapping
+                let rowCount = 0;
+                for (let r = sRow; r <= eRow; r++) {
+                    const year = bigWs.getCell(r, 3).value; // C
+                    const code = bigWs.getCell(r, 4).value; // D
+                    const serial = bigWs.getCell(r, 5).value; // E
+                    
+                    // If no serial/code/year, skip empty row
+                    if (!year && !code && !serial) continue;
+
+                    const fault = bigWs.getCell(r, 6).value || ''; // F (From step 1)
+                    const size = bigWs.getCell(r, 8).value || '';  // H
+                    const type = bigWs.getCell(r, 9).value || '';  // I
+
+                    // Construct Serial: 前綴 + 年份 + "-" + 代號 + "-" + 序號
+                    // example: 台水109-A-000070
+                    const fullSerial = `${prefix}${year || ''}-${code || ''}-${serial || ''}`;
+
+                    smallWs.getCell(targetRow, 1).value = fullSerial; // A: 序號
+                    smallWs.getCell(targetRow, 2).value = size;       // B: 水表口徑
+                    smallWs.getCell(targetRow, 5).value = type;       // E: 水表型式
+                    smallWs.getCell(targetRow, 9).value = fault;      // I: 故障原因1
+                    smallWs.getCell(targetRow, 13).value = year;      // M: 出廠年份
+                    smallWs.getCell(targetRow, 14).value = year;      // N: 年份
+
+                    targetRow++;
+                    rowCount++;
+                }
+
+                saveAs(new Blob([await smallWb.xlsx.writeBuffer()]), file2B.name.replace('.xlsx', '_匯入完成.xlsx'));
+                loading.classList.add('hidden'); success.classList.remove('hidden'); btn.classList.remove('hidden');
+                success.textContent = `✅ 完成！成功匯入 ${rowCount} 筆資料。`;
+                btn.innerHTML = "🔄 再做一次";
+
+            } catch (err) {
+                alert("錯誤：" + err.message);
+                loading.classList.add('hidden'); btn.classList.remove('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
